@@ -130,7 +130,8 @@
     }
     .status {
       position: fixed; left: 50%; bottom: 94px; z-index: 3; transform: translateX(-50%);
-      color: #b7a98f; font-size: 10px; letter-spacing: .1em; white-space: nowrap;
+      width: min(90vw, 600px); color: #b7a98f; font-size: 10px; letter-spacing: .1em;
+      text-align: center;
     }
     .status b { color: #f0ce8b; font-weight: 500; }
     .footer-note {
@@ -174,7 +175,7 @@
     <div class="hint" id="hint">伸出手势，点亮你的圣诞树　·　<strong>握拳 / 张掌 / OK</strong></div>
   </main>
   <div class="cam-wrap" id="camWrap"><video id="video" playsinline muted></video><span class="cam-label" id="camLabel">本地手势识别</span></div>
-  <div class="status" id="status">当前状态：<b>圣诞树已点亮</b></div>
+  <div class="status" id="status" role="status" aria-live="polite">当前状态：<b>圣诞树已点亮</b></div>
   <nav class="panel" aria-label="手势演示控制">
     <button data-gesture="fist" class="active" title="快捷键 1">✊ 握拳</button>
     <button data-gesture="open" title="快捷键 2">✋ 张掌</button>
@@ -345,15 +346,19 @@
     async function loadHandTracking() {
       if (loading) return;
       loading = true;
+      let stage = "camera";
       cameraBtn.textContent = "正在启动…";
+      status.textContent = "正在请求摄像头权限…";
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 640, height: 480 }, audio: false });
         video.srcObject = stream;
         await video.play();
         camWrap.classList.add("visible");
         liveText.textContent = "本地识别中";
-        const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs");
-        const files = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm");
+        stage = "model";
+        status.textContent = "摄像头已连接，正在加载手势识别…";
+        const vision = await import("https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs");
+        const files = await vision.FilesetResolver.forVisionTasks("https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm");
         handLandmarker = await vision.HandLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
           runningMode: "VIDEO", numHands: 1
@@ -367,13 +372,18 @@
         stream = null; camWrap.classList.remove("visible");
         cameraBtn.textContent = "启用摄像头"; liveText.textContent = "演示模式";
         loading = false;
-        alert(`无法启动手势识别：${error.message}\n请确认使用 localhost 或 HTTPS，并允许摄像头权限。`);
+        status.textContent = stage === "model"
+          ? "摄像头已连接，但手势模型加载失败；请检查网络是否能访问模型资源"
+          : error.name === "NotAllowedError"
+            ? "摄像头请求被浏览器拦截；请在 Safari 或 Chrome 中打开网页并允许摄像头权限"
+            : `摄像头启动失败（${error.name}）；请检查系统权限或摄像头是否被占用`;
       }
     }
     function stopHandTracking() {
       if (stream) stream.getTracks().forEach(track => track.stop());
       stream = null; handLandmarker = null; video.srcObject = null; camWrap.classList.remove("visible");
       cameraBtn.textContent = "启用摄像头"; cameraBtn.classList.remove("active"); liveText.textContent = "演示模式";
+      status.textContent = "圣诞树已点亮";
     }
     function trackFrame(now) {
       if (!handLandmarker || !stream) return;
