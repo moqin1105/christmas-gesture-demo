@@ -67,15 +67,19 @@
     .cards {
       position: absolute; inset: 0; display: flex; justify-content: center; align-items: center;
       gap: clamp(14px, 3vw, 38px); opacity: 0; transform: scale(.85) translateY(14px);
-      transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1);
+      transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); pointer-events: none;
     }
-    .cards.visible { opacity: 1; transform: scale(1) translateY(0); }
+    .cards.visible { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
     .photo {
       width: clamp(130px, 18vw, 224px); aspect-ratio: .78; position: relative; overflow: hidden;
       padding: 7px; border-radius: 15px; border: 1px solid #ed9d48;
       background: linear-gradient(145deg, rgba(237,157,72,.25), rgba(38,23,15,.9));
-      box-shadow: 0 0 32px rgba(238,143,53,.28), 0 18px 70px rgba(0,0,0,.4);
+      box-shadow: 0 0 32px rgba(238,143,53,.28), 0 18px 70px rgba(0,0,0,.4); cursor: pointer;
     }
+    .photo:focus-visible { outline: 2px solid #f5c978; outline-offset: 4px; }
+    .photo-image { display: none; width: 100%; height: 100%; border-radius: 9px; object-fit: cover; }
+    .photo.has-image .photo-image { display: block; }
+    .photo.has-image .portrait, .photo.has-image .pet { display: none; }
     .portrait, .pet {
       height: 100%; border-radius: 9px; position: relative; overflow: hidden;
       display: grid; place-items: center;
@@ -168,9 +172,15 @@
       <h1>MERRY CHRISTMAS</h1>
       <p>愿每一束微光，都带来温暖</p>
     </div>
-    <div class="cards" id="cards" aria-label="人像与宠物照片卡片">
-      <div class="photo"><div class="portrait"></div><div class="photo-label">珍藏时刻</div></div>
-      <div class="photo"><div class="pet"><span class="pet-face">•ᴥ•</span></div><div class="photo-label">冬日伙伴</div></div>
+    <div class="cards" id="cards" aria-label="照片卡片">
+      <div class="photo" role="button" tabindex="0" aria-label="选择珍藏时刻照片">
+        <div class="portrait"></div><img class="photo-image" alt="珍藏时刻"><div class="photo-label">珍藏时刻 · 点击换图</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择冬日伙伴照片">
+        <div class="pet"><span class="pet-face">•ᴥ•</span></div><img class="photo-image" alt="冬日伙伴"><div class="photo-label">冬日伙伴 · 点击换图</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
     </div>
     <div class="hint" id="hint">伸出手势，点亮你的圣诞树　·　<strong>握拳 / 张掌 / OK</strong></div>
   </main>
@@ -182,7 +192,7 @@
     <button data-gesture="ok" title="快捷键 3">👌 OK 手势</button>
     <button class="camera" id="cameraBtn">启用摄像头</button>
   </nav>
-  <div class="footer-note">摄像头仅在本机浏览器处理<br>手势不会上传或保存</div>
+  <div class="footer-note">摄像头与所选照片仅在本机处理<br>不会上传或保存</div>
 
   <script type="module">
     const canvas = document.querySelector("#scene");
@@ -197,6 +207,7 @@
     const camLabel = document.querySelector("#camLabel");
     const liveText = document.querySelector("#liveText");
     const buttons = [...document.querySelectorAll("[data-gesture]")];
+    const photoCards = [...document.querySelectorAll(".photo")];
     const TAU = Math.PI * 2;
     let width = 0, height = 0, dpr = 1, particles = [], mode = "tree";
     let handLandmarker = null, stream = null, lastVideoTime = -1, lastGesture = "", gestureSince = 0;
@@ -326,6 +337,34 @@
       requestAnimationFrame(animate);
     }
     buttons.forEach(button => button.addEventListener("click", () => setGesture(button.dataset.gesture)));
+    photoCards.forEach(card => {
+      const picker = card.querySelector(".photo-picker");
+      const image = card.querySelector(".photo-image");
+      let imageUrl = "";
+      const choosePhoto = () => picker.click();
+      card.addEventListener("click", choosePhoto);
+      card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          choosePhoto();
+        }
+      });
+      picker.addEventListener("change", () => {
+        const file = picker.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+          status.textContent = "请选择图片文件";
+          picker.value = "";
+          return;
+        }
+        if (imageUrl) URL.revokeObjectURL(imageUrl);
+        imageUrl = URL.createObjectURL(file);
+        image.src = imageUrl;
+        card.classList.add("has-image");
+        status.textContent = `已更换照片：${file.name}（仅在本机显示）`;
+        picker.value = "";
+      });
+    });
     window.addEventListener("keydown", event => {
       if (event.key === "1") setGesture("fist");
       if (event.key === "2") setGesture("open");
