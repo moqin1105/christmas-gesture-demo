@@ -47,6 +47,11 @@
       border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035);
       font-size: 11px; color: #c9c0b1; letter-spacing: .08em;
     }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    button.music-toggle {
+      padding: 9px 13px; border: 1px solid rgba(245,201,120,.24);
+      color: #e6c27d; background: rgba(245,201,120,.06);
+    }
     .dot { width: 6px; height: 6px; background: #d7a64e; border-radius: 50%; box-shadow: 0 0 10px #d7a64e; }
     main { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
     .greeting {
@@ -123,7 +128,9 @@
     @media (max-width: 700px) {
       header { padding: 18px; }
       .brand-subtitle { display: none; }
+      .header-actions { gap: 6px; }
       .live { padding: 8px 10px; font-size: 9px; }
+      button.music-toggle { padding: 8px 9px; font-size: 9px; }
       .greeting { top: 18%; }
       .hint { bottom: 22%; padding: 0 20px; line-height: 1.8; }
       .cards { grid-template-columns: repeat(2, clamp(96px, 29vw, 152px)); gap: clamp(8px, 1.5vh, 14px); }
@@ -145,7 +152,10 @@
       <div class="brand-mark">✦</div>
       <div><div class="brand-title">冬日粒子实验室</div><div class="brand-subtitle">GESTURE INTERACTION · 01</div></div>
     </div>
-    <div class="live"><span class="dot"></span><span id="liveText">演示模式</span></div>
+    <div class="header-actions">
+      <button class="music-toggle" id="musicBtn" type="button" aria-pressed="false">♫ 播放音乐</button>
+      <div class="live"><span class="dot"></span><span id="liveText">演示模式</span></div>
+    </div>
   </header>
   <main>
     <div class="greeting" id="greeting">
@@ -182,7 +192,7 @@
     <button data-gesture="ok" title="快捷键 3">👌 OK 手势</button>
     <button class="camera" id="cameraBtn">启用摄像头</button>
   </nav>
-  <div class="footer-note">照片将随网页公开展示<br>摄像头仅在本机识别</div>
+  <div class="footer-note">照片将随网页公开展示<br>点击右上角播放背景音乐</div>
 
   <script type="module">
     const canvas = document.querySelector("#scene");
@@ -196,12 +206,14 @@
     const camWrap = document.querySelector("#camWrap");
     const camLabel = document.querySelector("#camLabel");
     const liveText = document.querySelector("#liveText");
+    const musicBtn = document.querySelector("#musicBtn");
     const buttons = [...document.querySelectorAll("[data-gesture]")];
     const photoCards = [...document.querySelectorAll(".photo")];
     const TAU = Math.PI * 2;
     let width = 0, height = 0, dpr = 1, particles = [], mode = "tree";
     let handLandmarker = null, stream = null, lastVideoTime = -1, lastGesture = "", gestureSince = 0;
     let lastApplied = "", loading = false, currentPhotoIndex = 0, photoSequenceStarted = false;
+    let audioContext = null, musicGain = null, musicTimer = 0, nextMusicLoop = 0;
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -277,6 +289,78 @@
         setTargets("photos");
       }
     }
+    function scheduleTone(midi, start, duration, volume, waveform, attack) {
+      const oscillator = audioContext.createOscillator();
+      const envelope = audioContext.createGain();
+      const frequency = 440 * 2 ** ((midi - 69) / 12);
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      envelope.gain.setValueAtTime(0.0001, start);
+      envelope.gain.linearRampToValueAtTime(volume, start + attack);
+      envelope.gain.setValueAtTime(volume, start + Math.max(attack, duration - .22));
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      oscillator.connect(envelope);
+      envelope.connect(musicGain);
+      oscillator.start(start);
+      oscillator.stop(start + duration + .02);
+    }
+    function scheduleChristmasLoop(start) {
+      const beat = 60 / 84;
+      const chords = [[48,55,60,64],[45,52,57,60],[41,48,53,57],[43,50,55,62]];
+      const melody = [
+        [72,null,76,79,null,76,74,null],
+        [69,null,72,76,null,72,69,null],
+        [65,null,69,72,null,76,72,null],
+        [67,null,71,74,null,79,76,null]
+      ];
+      chords.forEach((chord, bar) => {
+        const barStart = start + bar * beat * 4;
+        chord.forEach(note => scheduleTone(note, barStart, beat * 3.8, .012, "sine", .55));
+        scheduleTone(chord[0] - 12, barStart, beat * 3.2, .018, "sine", .2);
+        melody[bar].forEach((note, step) => {
+          if (note !== null) scheduleTone(note, barStart + step * beat / 2, beat * .68, .055, "sine", .025);
+        });
+      });
+      return start + beat * 16;
+    }
+    function scheduleChristmasMusic() {
+      if (!audioContext) return;
+      while (nextMusicLoop < audioContext.currentTime + 1.2) {
+        nextMusicLoop = scheduleChristmasLoop(nextMusicLoop);
+      }
+      musicTimer = window.setTimeout(scheduleChristmasMusic, 250);
+    }
+    async function toggleMusic() {
+      try {
+        if (audioContext) {
+          window.clearTimeout(musicTimer);
+          await audioContext.close();
+          audioContext = null;
+          musicGain = null;
+          musicBtn.textContent = "♫ 播放音乐";
+          musicBtn.setAttribute("aria-pressed", "false");
+          return;
+        }
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) throw new Error("此浏览器不支持网页音频");
+        audioContext = new AudioContextType();
+        await audioContext.resume();
+        musicGain = audioContext.createGain();
+        musicGain.gain.value = .72;
+        musicGain.connect(audioContext.destination);
+        nextMusicLoop = audioContext.currentTime + .1;
+        scheduleChristmasMusic();
+        musicBtn.textContent = "♫ 暂停音乐";
+        musicBtn.setAttribute("aria-pressed", "true");
+      } catch (error) {
+        if (audioContext) await audioContext.close().catch(() => {});
+        audioContext = null;
+        musicGain = null;
+        musicBtn.textContent = "♫ 播放音乐";
+        musicBtn.setAttribute("aria-pressed", "false");
+        status.textContent = `背景音乐无法播放：${error.message}`;
+      }
+    }
     function drawOrnaments(time) {
       const cx = width / 2, top = height * .22, bottom = height * .65;
       const treeW = Math.min(width * .24, height * .32);
@@ -333,6 +417,7 @@
       requestAnimationFrame(animate);
     }
     buttons.forEach(button => button.addEventListener("click", () => setGesture(button.dataset.gesture)));
+    musicBtn.addEventListener("click", toggleMusic);
     window.addEventListener("keydown", event => {
       if (event.key === "1") setGesture("fist");
       if (event.key === "2") setGesture("open");
