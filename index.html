@@ -65,8 +65,9 @@
     }
     .hint strong { color: #e6c27d; font-weight: 500; }
     .cards {
-      position: absolute; inset: 0; display: flex; justify-content: center; align-items: center;
-      gap: clamp(14px, 3vw, 38px); opacity: 0; transform: scale(.85) translateY(14px);
+      position: absolute; inset: 0; display: grid; place-content: center;
+      grid-template-columns: repeat(3, clamp(110px, 15vw, 176px));
+      gap: clamp(10px, 2vw, 24px); opacity: 0; transform: scale(.85) translateY(14px);
       transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); pointer-events: none;
     }
     .cards.visible { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
@@ -80,29 +81,15 @@
     .photo-image { display: none; width: 100%; height: 100%; border-radius: 9px; object-fit: cover; }
     .photo.has-image .photo-image { display: block; }
     .photo.has-image .portrait, .photo.has-image .pet { display: none; }
-    .portrait, .pet {
+    .photo-placeholder {
       height: 100%; border-radius: 9px; position: relative; overflow: hidden;
       display: grid; place-items: center;
+      background: radial-gradient(ellipse at 50% 35%, rgba(245,201,120,.18), transparent 55%), #211b13;
+      color: #e6c27d; text-align: center;
     }
-    .portrait {
-      background: radial-gradient(ellipse at 50% 40%, #f0bf8c 0 12%, transparent 13%),
-        radial-gradient(ellipse at 50% 82%, #49312c 0 27%, transparent 28%),
-        radial-gradient(ellipse at 48% 47%, #d69665 0 22%, transparent 23%),
-        linear-gradient(150deg, #c17a51, #2e2522 68%);
-    }
-    .portrait::before {
-      content: ""; position: absolute; width: 35%; height: 39%; top: 22%; left: 32%;
-      border-radius: 48% 48% 44% 44%; background: linear-gradient(110deg,#f1c99f,#b97051);
-      box-shadow: 0 -12px 0 -2px #30211f, 0 65px 0 14px #44302b;
-    }
-    .pet { background: radial-gradient(ellipse at 50% 56%, #f4d296 0 23%, transparent 24%), linear-gradient(155deg,#6b542e,#252018 70%); }
-    .pet::before, .pet::after {
-      content: ""; position: absolute; width: 22%; height: 28%; top: 30%;
-      background: #d5ad6e; border-radius: 70% 20% 65% 20%;
-    }
-    .pet::before { left: 28%; transform: rotate(-24deg); }
-    .pet::after { right: 28%; transform: scaleX(-1) rotate(-24deg); }
-    .pet-face { position: absolute; top: 48%; left: 50%; transform: translateX(-50%); font-size: clamp(20px,3vw,34px); }
+    .photo-placeholder span { font-size: clamp(22px, 3vw, 34px); }
+    .photo-placeholder small { color: #a89c87; font-size: 10px; }
+    .photo.has-image .photo-placeholder { display: none; }
     .photo-label {
       position: absolute; bottom: 10px; left: 0; right: 0; text-align: center;
       color: rgba(255,242,219,.82); font-size: 10px; letter-spacing: .14em;
@@ -148,6 +135,7 @@
       .live { padding: 8px 10px; font-size: 9px; }
       .greeting { top: 18%; }
       .hint { bottom: 22%; padding: 0 20px; line-height: 1.8; }
+      .cards { grid-template-columns: repeat(2, clamp(96px, 29vw, 152px)); gap: clamp(8px, 1.5vh, 14px); }
       .panel { bottom: 18px; width: calc(100% - 24px); justify-content: center; gap: 0; }
       button { padding: 10px 9px; font-size: 10px; }
       button.camera { padding: 10px; }
@@ -172,13 +160,29 @@
       <h1>MERRY CHRISTMAS</h1>
       <p>愿每一束微光，都带来温暖</p>
     </div>
-    <div class="cards" id="cards" aria-label="照片卡片">
-      <div class="photo" role="button" tabindex="0" aria-label="选择珍藏时刻照片">
-        <div class="portrait"></div><img class="photo-image" alt="珍藏时刻"><div class="photo-label">珍藏时刻 · 点击换图</div>
+    <div class="cards" id="cards" aria-label="六张照片卡片">
+      <div class="photo" role="button" tabindex="0" aria-label="选择第1张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第1张照片"><div class="photo-label">珍藏时刻 01</div>
         <input class="photo-picker" type="file" accept="image/*" hidden>
       </div>
-      <div class="photo" role="button" tabindex="0" aria-label="选择冬日伙伴照片">
-        <div class="pet"><span class="pet-face">•ᴥ•</span></div><img class="photo-image" alt="冬日伙伴"><div class="photo-label">冬日伙伴 · 点击换图</div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择第2张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第2张照片"><div class="photo-label">冬日伙伴 02</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择第3张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第3张照片"><div class="photo-label">温暖瞬间 03</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择第4张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第4张照片"><div class="photo-label">圣诞记忆 04</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择第5张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第5张照片"><div class="photo-label">欢乐时光 05</div>
+        <input class="photo-picker" type="file" accept="image/*" hidden>
+      </div>
+      <div class="photo" role="button" tabindex="0" aria-label="选择第6张照片">
+        <div class="photo-placeholder"><span>✦</span><small>点击选择照片</small></div><img class="photo-image" alt="第6张照片"><div class="photo-label">冬日祝福 06</div>
         <input class="photo-picker" type="file" accept="image/*" hidden>
       </div>
     </div>
