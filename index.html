@@ -201,7 +201,7 @@
     const TAU = Math.PI * 2;
     let width = 0, height = 0, dpr = 1, particles = [], mode = "tree";
     let handLandmarker = null, stream = null, lastVideoTime = -1, lastGesture = "", gestureSince = 0;
-    let lastApplied = "", loading = false, currentPhotoIndex = 0;
+    let lastApplied = "", loading = false, currentPhotoIndex = 0, photoSequenceStarted = false;
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -255,7 +255,7 @@
       hint.style.opacity = next === "photos" ? "0" : ".85";
       if (next === "tree") status.textContent = "圣诞树已点亮";
       if (next === "burst") status.textContent = "粒子正在绽放";
-      if (next === "photos") status.textContent = `照片 ${String(currentPhotoIndex + 1).padStart(2, "0")} / ${photoCards.length}`;
+      if (next === "photos") status.textContent = `照片 ${String(currentPhotoIndex + 1).padStart(2, "0")} / ${photoCards.length} · 再做 OK 换下一张`;
       buttons.forEach(b => b.classList.toggle("active",
         (next === "tree" && b.dataset.gesture === "fist") ||
         (next === "burst" && b.dataset.gesture === "open") ||
@@ -272,7 +272,8 @@
       if (gesture === "fist") setTargets("tree");
       if (gesture === "open") setTargets("burst");
       if (gesture === "ok") {
-        currentPhotoIndex = mode === "photos" ? (currentPhotoIndex + 1) % photoCards.length : 0;
+        if (photoSequenceStarted) currentPhotoIndex = (currentPhotoIndex + 1) % photoCards.length;
+        else photoSequenceStarted = true;
         setTargets("photos");
       }
     }
